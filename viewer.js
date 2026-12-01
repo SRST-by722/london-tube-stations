@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {platformCamera} from './platform-camera.js';
 import {filterCutaway} from './soil.mjs';
-import {createTrains} from './trains.js';
+import {createTrains} from './trains.js?v=stock-20261201';
 
 const el=id=>document.getElementById(id);
 const viewNames=['Overview','Platform','Doorway','Inside train','Whole station','Stairs and link','Street entrance'];
