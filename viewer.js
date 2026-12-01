@@ -137,7 +137,15 @@ function buttons(){
  el('next').disabled=!stageReady||!calls().length;
 }
 function chooseStation(s){
- contextStation=s;const sub=el('platform');sub.replaceChildren();
+ contextStation=s;
+ const lineMarks=el('stationLines');lineMarks.replaceChildren();
+ if(s){
+  const serving=new Set(s.indices.flatMap(i=>dataset.platforms[i].lines||[]));
+  for(const line of dataset.net.lines.filter(l=>serving.has(l.id))){
+   const mark=document.createElement('i');mark.setAttribute('role','img');mark.setAttribute('aria-label',line.name);mark.title=line.name;mark.style.backgroundColor=line.colour;lineMarks.append(mark);
+  }
+ }
+ const sub=el('platform');sub.replaceChildren();
  if(!s){el('sub').hidden=true;return choosePlatform(-1);}
  for(const i of s.indices){const p=dataset.platforms[i];const label=platformLabel(p,dataset.net.lines);sub.add(new Option(label,String(i)));}
  sub.value=String(s.default);el('sub').hidden=s.indices.length<2;return choosePlatform(s.default);
