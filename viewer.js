@@ -1,8 +1,10 @@
+import {platformLabel} from './platform-label.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {platformCamera} from './platform-camera.js';
+import {filterCutaway} from './soil.mjs';
 import {createTrains} from './trains.js';
 
 const el=id=>document.getElementById(id);
@@ -48,6 +50,7 @@ async function model(ref){
      gltf.scene.traverse(o=>{if(omit.has(gltf.parser.associations.get(o)?.nodes))matches.push(o);});
      for(const o of matches)o.removeFromParent();
    }
+   filterCutaway(gltf.scene);
    return gltf.scene;
  };
  if(!ref.shared)return parse();
@@ -60,7 +63,7 @@ function drawNetwork(data){
  for(let j=1;j<pts.length;j++)for(const p of [pts[j-1],pts[j]])store.push(p[0],p[2],-p[1]);}
  for(const track of data.net.tracks)for(const id of track.lines||[])if(id!=='piccadilly')append(id,track.shape);
  for(const route of data.patterns)if(route.line==='piccadilly')append(route.line,route.path);
- for(const {points,colour} of lines.values()){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));network.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:colour||'#afbcc2'})));}
+ for(const {points,colour} of lines.values()){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));network.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#8f999e'})));}
  const points=data.stations.flatMap(s=>{const [e,n,h]=data.platforms[s.default].centre_enu;return [e,h,-n];});
  const dots=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3));
  network.add(new THREE.Points(dots,new THREE.PointsMaterial({size:4,sizeAttenuation:false,color:'#d9f2ef'})));
@@ -136,7 +139,7 @@ function buttons(){
 function chooseStation(s){
  contextStation=s;const sub=el('platform');sub.replaceChildren();
  if(!s){el('sub').hidden=true;return choosePlatform(-1);}
- for(const i of s.indices){const p=dataset.platforms[i];const label=p.static?'Static platform':p.lines.join(' / ')+' · '+(p.towards?'to '+p.towards:p.direction)+' · '+p.direction.replaceAll('_',' ');sub.add(new Option(label,String(i)));}
+ for(const i of s.indices){const p=dataset.platforms[i];const label=platformLabel(p,dataset.net.lines);sub.add(new Option(label,String(i)));}
  sub.value=String(s.default);el('sub').hidden=s.indices.length<2;return choosePlatform(s.default);
 }
 async function choosePlatform(i){

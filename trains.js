@@ -1,3 +1,4 @@
+import {distantStock} from './rolling-stock.js';
 import * as THREE from 'three';
 export function createTrains(D, scene, templates) {
 const V=(e,n,z)=>new THREE.Vector3(e,z,-n);
@@ -27,10 +28,6 @@ const HEAD_AHEAD = D.pilot.rule.head_ahead_of_centre_m;
 const plats=D.pilot.platforms;const isCut=i=>plats[i]?.template==='open_cutting';
 const zonesByPattern = {}; for (const [i, pf] of plats.entries()) for (const pid of (pf.patterns || [pf.pattern])) (zonesByPattern[pid] ||= []).push({ s: pf.s_c_by_pattern ? pf.s_c_by_pattern[pid] : pf.s_c_m, i, rev: !!(pf.travel_sign_by_pattern && pf.travel_sign_by_pattern[pid] === -1) });   // rev: this service runs against the platform's reference direction (a terminal track is used both ways)
 const trips = D.pilot.trips; const nTrips = trips.length;
-const boxGeo = new THREE.BoxGeometry(16, 2.9, 2.7); boxGeo.translate(0, 1.45, 0);
-const boxMeshes = {}; const tripsByLine = {};
-for (const [k, tr] of trips.entries()) (tripsByLine[tr.line] ||= []).push(k);
-for (const [lid, ks] of Object.entries(tripsByLine)) { const im = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: lineInfo[lid]?.colour || '#999', roughness: 0.6 }), ks.length * 6); im.count = 0; im.frustumCulled = false; scene.add(im); boxMeshes[lid] = im; }
 const evByTripPlat = {}; for (const [i, e] of D.events.entries()) evByTripPlat[e.trip + '|' + e.platform] = i;
 // two train assets: 'deep' and 'sub' (sub-surface). An asset's moving door leaves are on its -z side, so a train runs with its +x end
 // trailing where the platform is on the right of travel, and leading where it is on the left.
@@ -59,8 +56,14 @@ function getDetailed(type) {
 const release = (k, det) => { det.root.visible = false; det.ty.pool.push(det); activeDetailed.delete(k); };
 
 for (const [k,template] of Object.entries(templates)) TT[k].tpl=template;
+const distant = Object.fromEntries(Object.entries(TT).map(([key,ty])=>[key,distantStock(scene,ty.tpl,ty.cars,nTrips)]));
+function nearestPlatform(zones,centre) {
+  let best=null;
+  for(const zone of zones||[]) if(!best||Math.abs(centre-zone.s)<Math.abs(centre-best.s))best=zone;
+  return best;
+}
 function paint(t,selected) {
-for (const mesh of Object.values(boxMeshes)) mesh.count=0; const want=new Map(); const stats={doorsOpen:0,trains:0};
+for(const stock of Object.values(distant))stock.clear(); const want=new Map(); const stats={doorsOpen:0,trains:0};
   for (let k = 0; k < nTrips; k++) {
     const tr = trips[k]; if (t < tr.show[0] || t > tr.show[1]) continue;
     const pat = patterns[tr.pattern], P = pat.P; const W = headAt(tr, t), cen = W - HEAD_AHEAD;
@@ -69,8 +72,9 @@ for (const mesh of Object.values(boxMeshes)) mesh.count=0; const want=new Map();
     const z = zonesByPattern[tr.pattern]; let zone = null;
     if (z && selected >= 0) for (const q of z) if (q.i === selected && Math.abs(cen - q.s) < 350 && (!zone || Math.abs(cen - q.s) < Math.abs(cen - zone.s))) zone = q;
     if (zone) { want.set(k, { cen, P, zone }); continue; }
-    const im = boxMeshes[tr.line];
-    for (let j = 0; j < 6; j++) { const d = W - (j + 0.5) * 17; if (d < 0 || d > P.L) continue; im.setMatrixAt(im.count++, frameAt(P, d, false)); }
+    const reference=nearestPlatform(z,cen);
+    const type=reference?trainTypeOfZone(reference.i):(lineInfo[tr.line]?.kind==='subsurface'?'sub':'deep');
+    distant[type].place(P,cen,reference?(backwardAt(reference.i)!==!!reference.rev):true,frameAt);
   }
   for (const [k, det] of activeDetailed) if (!want.has(k) || det.ty.key !== trainTypeOfZone(want.get(k).zone.i)) release(k, det);
   for (const [k, w] of want) {
@@ -82,7 +86,7 @@ for (const mesh of Object.values(boxMeshes)) mesh.count=0; const want=new Map();
       for (const [leaf, side] of c.leaves) leaf.position.x = side * off;
     }
   }
-for (const m of Object.values(boxMeshes)) m.instanceMatrix.needsUpdate=true;
+for(const stock of Object.values(distant))stock.finish();
 return stats;
 }
 function carriage(i) { for(const [k,det] of activeDetailed) {const e=evByTripPlat[trips[k].id+'|'+i];if(e!==undefined)return det.cars[Math.floor(det.cars.length/2)].car;}return null;}
