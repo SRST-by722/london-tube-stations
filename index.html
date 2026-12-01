@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#13232e"><title>London Tube stations</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script></head>
+<body><main id="map" aria-label="Interactive London Tube model"></main>
+<header><div class="choose"><h1>London Tube stations</h1><label><span>Station</span><select id="station" disabled><option value="">Network overview</option></select></label><label id="sub" hidden><span>Platform</span><select id="platform"></select></label></div>
+<nav aria-label="Camera views" id="views"></nav></header>
+<footer><div class="playback"><button id="next" disabled>Next train</button><button id="play" disabled>Play</button><button id="speed" disabled aria-label="Playback speed">1×</button><output id="clock"></output></div><div class="subline"><output role="status" id="status">Loading network…</output><a href="sources.html">Sources</a></div><small>Illustrative stations · Scheduled services with assumed stops</small></footer>
+<script type="module" src="viewer.js"></script></body></html>
