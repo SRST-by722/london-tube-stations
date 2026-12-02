@@ -1,3 +1,4 @@
+import {entranceWalk} from './entrance-walk.js';
 import {platformLabel} from './platform-label.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -25,6 +26,7 @@ const shared=new Map(),descriptors=new Map();
 const controls={};
 let dataset, trains, frame, standing, record, anchor, contextStation, selection=-1, ticket=0;
 let clock=28500, playing=false, speed=1, mode='Overview', baseline=null, stats, previousTime=0,dirty=true;
+let walking=null, route=null;
 let trainCamera=null,entryPoints, lastClock='', stageReady=false;
 const requestRender=()=>{dirty=true;};
 orbit.addEventListener('change',requestRender);
@@ -94,6 +96,7 @@ function pointsFor(info){
 }
 function local(a){return frame.localToWorld(vectors(a));}
 function applyView(name){
+ walking=null;
  if(!stageReady&&name!=='Overview')return;
  mode=name;trainCamera=null;network.visible=name==='Overview';for(const [k,b] of Object.entries(controls))b.setAttribute('aria-pressed',String(k===name));
  if(name==='Overview'){overview();if(frame)frame.visible=false;return;}
@@ -151,7 +154,7 @@ function chooseStation(s){
  sub.value=String(s.default);el('sub').hidden=s.indices.length<2;return choosePlatform(s.default);
 }
 async function choosePlatform(i){
- const my=++ticket;stageReady=false;selection=-1;buttons();disposeFrame(frame);frame=null;entryPoints=null;trainCamera=null;
+ const my=++ticket;walking=null;route=null;el('walk').hidden=true;stageReady=false;selection=-1;buttons();disposeFrame(frame);frame=null;entryPoints=null;trainCamera=null;
  applyView('Overview');if(trains)stats=trains.paint(clock,-1);dirty=true;
  if(i<0){status('Network overview');return;}
  status('Loading '+contextStation.name+'…');
@@ -165,7 +168,7 @@ async function choosePlatform(i){
   for(const r of built)if(r.status==='fulfilled')group.add(r.value);
   const fail=built.find(r=>r.status==='rejected');if(fail)throw fail.reason;
   if(my!==ticket){disposeFrame(group);return;}
-  record=dataset.platforms[i];const [e,n,h]=record.centre_enu;
+  route=info.walk||null;el('walk').hidden=!route;record=dataset.platforms[i];const [e,n,h]=record.centre_enu;
   group.position.set(e,h,-n);group.rotation.y=record.shell_local_x_heading_rad;group.updateMatrixWorld(true);
   standing=platformCamera(group);scene.add(group);frame=group;selection=i;entryPoints=pointsFor(info);
   stageReady=true;buttons();stats=trains.paint(clock,i);applyView('Platform');status(contextStation.name+(record.static?' · static platform':''));
@@ -179,7 +182,22 @@ el('next').onclick=()=>{nextTrain();if(mode==='Inside train')applyView('Doorway'
 el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'Pause':'Play';dirty=true;};
 el('speed').onclick=()=>{speed=speed===1?5:1;el('speed').textContent=speed+'×';};
 function displayTime(){const now=new Date(Math.floor(clock)*1000).toISOString().slice(11,19);if(now!==lastClock){lastClock=now;el('clock').textContent=now;}}
+el('walk').onclick=()=>{
+ if(!route||!frame)return;
+ if(playing)el('play').click();
+ applyView('Street entrance');
+ const path=entranceWalk(frame,route);
+ walking={path,start:performance.now()};
+ status(contextStation.name+' · illustrative entrance walk');
+};
+orbit.addEventListener('start',()=>{walking=null;});
 function tick(ms){
+ if(walking){
+  const path=walking.path, metres=Math.min(path.length,(ms-walking.start)/1000*path.speed);
+  const {eye,target}=path.at(metres);
+  pose(eye,target);
+  if(metres>=path.length){walking=null;status(contextStation.name+' · platform');}
+ }
  if(playing&&trains){const dt=previousTime?Math.min(.25,(ms-previousTime)/1000):0;clock=start+(clock-start+dt*speed)%(end-start);stats=trains.paint(clock,mode==='Overview'?-1:selection);if(mode==='Inside train')trackCab();dirty=true;}
  previousTime=ms;if(dirty){displayTime();renderer.render(scene,camera);dirty=false;}
  requestAnimationFrame(tick);
