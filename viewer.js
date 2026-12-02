@@ -128,7 +128,9 @@ function trackCab(){
  const car=trains.carriage(selection);
  if(!car){if(mode==='Inside train'&&baseline){applyView('Platform');status(contextStation.name+' · train departed');}return;}
  car.updateWorldMatrix(true,false);
- const a=car.localToWorld(vectors([.6,1.95,.2])),b=car.localToWorld(vectors([-7,1.7,.1]));
+ const deep=record?.train_type==='deep';
+ const a=car.localToWorld(vectors(deep?[1.45,2.03,.43]:[.6,1.95,.2]));
+ const b=car.localToWorld(vectors(deep?[-2.1,1.77,-.87]:[-7,1.7,.1]));
  if(!baseline){pose(a,b);}else{const delta=a.clone().sub(baseline);camera.position.add(delta);orbit.target.add(delta);orbit.update();}
  baseline=a;trainCamera=car;
 }
